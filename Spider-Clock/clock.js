@@ -236,6 +236,8 @@ const citySelect = document.getElementById('citySelect');
 const timeDisplay = document.getElementById('timeDisplay');
 
 let clockInterval = null;
+const CONTINENT_STORAGE_KEY = 'spider-clock-continent';
+const CITY_STORAGE_KEY = 'spider-clock-city';
 
 // Function to populate the city dropdown based on selected continent
 function populateCities(continent) {
@@ -252,7 +254,7 @@ function populateCities(continent) {
     } else {
         citySelect.disabled = true;
         clearInterval(clockInterval);
-        timeDisplay.textContent = "00:00:00";
+        if (timeDisplay) timeDisplay.textContent = "00:00:00";
     }
 }
 
@@ -264,7 +266,7 @@ function startClock(timezone) {
         updateTime(timezone); // Run immediately
         clockInterval = setInterval(() => updateTime(timezone), 1000);
     } else {
-        timeDisplay.textContent = "00:00:00";
+        if (timeDisplay) timeDisplay.textContent = "00:00:00";
     }
 }
 
@@ -278,30 +280,50 @@ function updateTime(timezone) {
         hour12: true
     };
     const formatter = new Intl.DateTimeFormat('en-US', options);
-    timeDisplay.textContent = formatter.format(new Date());
+    if (timeDisplay) timeDisplay.textContent = formatter.format(new Date());
 }
 
 // --- EVENT LISTENERS ---
 
 // When user manually changes Continent
 continentSelect.addEventListener('change', (e) => {
-    populateCities(e.target.value);
+    const continent = e.target.value;
+    localStorage.setItem(CONTINENT_STORAGE_KEY, continent);
+    localStorage.removeItem(CITY_STORAGE_KEY);
+    populateCities(continent);
 });
 
 // When user manually changes City
 citySelect.addEventListener('change', (e) => {
-    startClock(e.target.value);
+    const timezone = e.target.value;
+    if (timezone) localStorage.setItem(CITY_STORAGE_KEY, timezone);
+    else localStorage.removeItem(CITY_STORAGE_KEY);
+    startClock(timezone);
 });
 
 
 // --- INITIALIZATION (Set Asia as Default) ---
 
 function initDefaultClock() {
-    // 1. Set the continent dropdown visually to empty ("-- Select Continent --")
-    continentSelect.value = "";
-    
-    // 2. Populate the city dropdown with the empty state ("-- Select a City --")
-    populateCities("");
+    const savedContinent = localStorage.getItem(CONTINENT_STORAGE_KEY);
+    const savedCity = localStorage.getItem(CITY_STORAGE_KEY);
+
+    if (savedContinent && timezoneData[savedContinent]) {
+        continentSelect.value = savedContinent;
+        populateCities(savedContinent);
+
+        if (savedCity) {
+            const cityExists = Array.from(citySelect.options).some(option => option.value === savedCity);
+            if (cityExists) {
+                citySelect.value = savedCity;
+                startClock(savedCity);
+                return;
+            }
+        }
+    } else {
+        continentSelect.value = "";
+        populateCities("");
+    }
 }
 
 // Run the initialization when the script loads
